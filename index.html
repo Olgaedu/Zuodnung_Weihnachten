@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weihnachten Sortierspiel</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #b30000;
+        }
+        
+        .instructions {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #555;
+        }
+        
+        .container {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            gap: 15px;
+        }
+        
+        .drop-zone {
+            width: 48%;
+            min-height: 200px;
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            padding: 10px;
+            background-color: white;
+            transition: background-color 0.3s;
+        }
+        
+        .drop-zone h2 {
+            text-align: center;
+            margin-top: 0;
+        }
+        
+        #weihnachten-zone {
+            border-color: #b30000;
+        }
+        
+        #kein-weihnachten-zone {
+            border-color: #0066cc;
+        }
+        
+        .drop-zone.drag-over {
+            background-color: #f0f8ff;
+        }
+        
+        .terms-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+            justify-content: center;
+        }
+        
+        .term {
+            padding: 8px 12px;
+            background-color: #e6e6e6;
+            border-radius: 4px;
+            cursor: move;
+            user-select: none;
+            transition: all 0.2s;
+        }
+        
+        .term:hover {
+            background-color: #d6d6d6;
+            transform: scale(1.05);
+        }
+        
+        .term.dragging {
+            opacity: 0.7;
+            transform: scale(1.1);
+        }
+        
+        /* Farben für richtige und falsche Zuordnung */
+        .term.correct {
+            background-color: #d4edda !important;
+            color: #155724;
+            border: 2px solid #c3e6cb;
+        }
+        
+        .term.incorrect {
+            background-color: #f8d7da !important;
+            color: #721c24;
+            border: 2px solid #f5c6cb;
+        }
+        
+        button {
+            display: block;
+            margin: 20px auto;
+            padding: 10px 20px;
+            background-color: #b30000;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+        }
+        
+        button:hover {
+            background-color: #990000;
+        }
+        
+        .result {
+            text-align: center;
+            font-weight: bold;
+            margin-top: 20px;
+            padding: 10px;
+            border-radius: 4px;
+            display: none;
+        }
+        
+        .correct-message {
+            background-color: #d4edda;
+            color: #155724;
+            display: block;
+        }
+        
+        .incorrect-message {
+            background-color: #f8d7da;
+            color: #721c24;
+            display: block;
+        }
+        
+        .reset-button {
+            background-color: #666;
+        }
+        
+        .reset-button:hover {
+            background-color: #555;
+        }
+        
+        .term.in-weihnachten {
+            background-color: #ffcccc;
+        }
+        
+        .term.in-kein-weihnachten {
+            background-color: #cce5ff;
+        }
+    </style>
+</head>
+<body>
+    <h1>Weihnachten in Deutschland - Sortierspiel</h1>
+    <p class="instructions">Ziehe die Begriffe in die richtige Kategorie!</p>
+    
+    <div class="container">
+        <div class="drop-zone" id="weihnachten-zone">
+            <h2>Weihnachten</h2>
+        </div>
+        
+        <div class="drop-zone" id="kein-weihnachten-zone">
+            <h2>Kein Weihnachten</h2>
+        </div>
+    </div>
+    
+    <div class="terms-container" id="terms-container">
+        <!-- Begriffe werden hier durch JavaScript eingefügt -->
+    </div>
+    
+    <button id="check-button">Prüfen</button>
+    <button id="reset-button" class="reset-button">Zurücksetzen</button>
+    
+    <div id="result" class="result"></div>
+
+    <script>
+        // Weihnachten-Begriffe (aus dem Text)
+        const weihnachtenTerms = [
+            "Weihnachtsbaum", "Geschenke", "Adventskranz", "Heiligabend", 
+            "Weihnachtslieder", "Kartoffelsalat", "Würstchen", "Gans", 
+            "Klöße", "Rotkohl", "Kirche", "Lametta", "Kugeln", "Kerze", "Familie"
+        ];
+        
+        // Nicht-Weihnachten-Begriffe
+        const nichtWeihnachtenTerms = [
+            "Strand", "Schwimmbad", "Grillen", "Eis", "Sonne", 
+            "Badeanzug", "Sonnenschirm", "Sandalen", "Wassermelone", 
+            "Sonnenschutz", "Ferien", "Hitze", "Bikini", "Pool"
+        ];
+        
+        // Alle Begriffe mischen
+        const allTerms = [...weihnachtenTerms, ...nichtWeihnachtenTerms];
+        
+        // Funktion zum Mischen eines Arrays
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+        
+        // Begriffe zum DOM hinzufügen
+        function initializeTerms() {
+            const termsContainer = document.getElementById('terms-container');
+            termsContainer.innerHTML = '';
+            
+            // Begriffe mischen
+            const shuffledTerms = shuffleArray([...allTerms]);
+            
+            shuffledTerms.forEach(term => {
+                const termElement = document.createElement('div');
+                termElement.className = 'term';
+                termElement.textContent = term;
+                termElement.draggable = true;
+                termElement.id = 'term-' + term.replace(/\s+/g, '-');
+                
+                // Drag-Events
+                termElement.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData('text/plain', term);
+                    termElement.classList.add('dragging');
+                });
+                
+                termElement.addEventListener('dragend', () => {
+                    termElement.classList.remove('dragging');
+                });
+                
+                termsContainer.appendChild(termElement);
+            });
+        }
+        
+        // Drop-Zonen
+        const weihnachtenZone = document.getElementById('weihnachten-zone');
+        const keinWeihnachtenZone = document.getElementById('kein-weihnachten-zone');
+        
+        // Drop-Zonen Events
+        [weihnachtenZone, keinWeihnachtenZone].forEach(zone => {
+            zone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                zone.classList.add('drag-over');
+            });
+            
+            zone.addEventListener('dragleave', () => {
+                zone.classList.remove('drag-over');
+            });
+            
+            zone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                zone.classList.remove('drag-over');
+                
+                const term = e.dataTransfer.getData('text/plain');
+                const termElement = document.getElementById('term-' + term.replace(/\s+/g, '-'));
+                
+                if (termElement && !zone.contains(termElement)) {
+                    // Entferne den Begriff aus seiner aktuellen Position
+                    termElement.remove();
+                    
+                    // Füge den Begriff in die Drop-Zone ein
+                    const newTermElement = document.createElement('div');
+                    newTermElement.className = 'term';
+                    newTermElement.textContent = term;
+                    newTermElement.draggable = true;
+                    newTermElement.id = 'term-' + term.replace(/\s+/g, '-');
+                    
+                    // Farbe je nach Zone anpassen
+                    if (zone.id === 'weihnachten-zone') {
+                        newTermElement.classList.add('in-weihnachten');
+                        newTermElement.classList.remove('in-kein-weihnachten');
+                    } else {
+                        newTermElement.classList.add('in-kein-weihnachten');
+                        newTermElement.classList.remove('in-weihnachten');
+                    }
+                    
+                    // Drag-Events für den neuen Begriff
+                    newTermElement.addEventListener('dragstart', (e) => {
+                        e.dataTransfer.setData('text/plain', term);
+                        newTermElement.classList.add('dragging');
+                    });
+                    
+                    newTermElement.addEventListener('dragend', () => {
+                        newTermElement.classList.remove('dragging');
+                    });
+                    
+                    zone.appendChild(newTermElement);
+                }
+            });
+        });
+        
+        // Prüf-Button
+        document.getElementById('check-button').addEventListener('click', () => {
+            const resultElement = document.getElementById('result');
+            
+            // Begriffe in Weihnachten-Zone sammeln
+            const weihnachtenItems = Array.from(weihnachtenZone.querySelectorAll('.term'))
+                .map(item => {
+                    return {
+                        element: item,
+                        text: item.textContent
+                    };
+                });
+            
+            // Begriffe in Kein-Weihnachten-Zone sammeln
+            const keinWeihnachtenItems = Array.from(keinWeihnachtenZone.querySelectorAll('.term'))
+                .map(item => {
+                    return {
+                        element: item,
+                        text: item.textContent
+                    };
+                });
+            
+            // Alle Begriffe in beiden Zonen
+            const allSortedItems = [...weihnachtenItems, ...keinWeihnachtenItems];
+            
+            // Entferne vorherige Farben
+            allSortedItems.forEach(item => {
+                item.element.classList.remove('correct', 'incorrect');
+            });
+            
+            // Zähler für richtige Antworten
+            let correctCount = 0;
+            let totalCount = allSortedItems.length;
+            
+            // Überprüfe Weihnachten-Begriffe
+            weihnachtenItems.forEach(item => {
+                if (weihnachtenTerms.includes(item.text)) {
+                    item.element.classList.add('correct');
+                    correctCount++;
+                } else {
+                    item.element.classList.add('incorrect');
+                }
+            });
+            
+            // Überprüfe Nicht-Weihnachten-Begriffe
+            keinWeihnachtenItems.forEach(item => {
+                if (nichtWeihnachtenTerms.includes(item.text)) {
+                    item.element.classList.add('correct');
+                    correctCount++;
+                } else {
+                    item.element.classList.add('incorrect');
+                }
+            });
+            
+            // Zeige Ergebnis an
+            if (correctCount === totalCount && totalCount > 0) {
+                resultElement.textContent = `Perfekt! Alle ${correctCount} Begriffe sind richtig zugeordnet! Frohe Weihnachten! 🎄`;
+                resultElement.className = "result correct-message";
+            } else {
+                resultElement.textContent = `Du hast ${correctCount} von ${totalCount} Begriffen richtig zugeordnet. Versuche es noch einmal!`;
+                resultElement.className = "result incorrect-message";
+            }
+        });
+        
+        // Reset-Button
+        document.getElementById('reset-button').addEventListener('click', () => {
+            // Leere die Drop-Zonen
+            weihnachtenZone.innerHTML = '<h2>Weihnachten</h2>';
+            keinWeihnachtenZone.innerHTML = '<h2>Kein Weihnachten</h2>';
+            
+            // Verstecke das Ergebnis
+            document.getElementById('result').className = "result";
+            
+            // Initialisiere die Begriffe neu
+            initializeTerms();
+        });
+        
+        // Initialisiere das Spiel
+        initializeTerms();
+    </script>
+</body>
+</html>
